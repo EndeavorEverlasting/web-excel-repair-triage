@@ -33,6 +33,7 @@ def _private():
 
 def test_real_reference_rebuilt_from_preaccepted_private_workbook(tmp_path):
     source, accepted=_private()
+    pytest.importorskip('artifact_tool',reason='build backend unavailable on this runner')
     target=tmp_path/'reproduced.xlsx'
     result=build(source,target,accepted=accepted)
     assert result['pass'] and result['formula_count']==1489
@@ -43,6 +44,7 @@ def test_real_reference_rebuilt_from_preaccepted_private_workbook(tmp_path):
 
 def test_accepted_workbook_idempotence_no_duplicate_guards(tmp_path):
     _,accepted=_private()
+    pytest.importorskip('artifact_tool',reason='build backend unavailable on this runner')
     generated=tmp_path/'unchanged-semantics.xlsx'
     result=build(accepted,generated,accepted=accepted)
     assert result['pass']
@@ -112,7 +114,8 @@ def test_private_contents_never_enter_test_module():
 
 def _synthetic(tmp_path):
     """A fully public fixture: no client data or private workbook dependency."""
-    from artifact_tool import Workbook, SpreadsheetFile
+    artifact_tool=pytest.importorskip('artifact_tool',reason='build backend unavailable on this runner')
+    Workbook, SpreadsheetFile=artifact_tool.Workbook, artifact_tool.SpreadsheetFile
     w=Workbook.create();ws=w.worksheets.add('Survey')
     ws.get_range('A1:D1').values=[['Calculated ID','Service Tag','Serial No','Status']]
     ws.get_range('A2').formulas=[['=IF(B2="","",B2)']]
