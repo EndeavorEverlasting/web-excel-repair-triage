@@ -72,3 +72,66 @@ def test_catches_lost_table_and_conditional_formatting(tmp_path):
     _fixture(b, table=False, conditional=False)
     codes = {x['code'] for x in compare_features(a, b)['issues']}
     assert codes == {'tables_changed', 'conditional_formats_changed'}
+
+
+def _formula_field_fixture(path, *, protection=True, formula_locked=True,
+                           input_locked=False, stop=True):
+    """Synthetic test cells only: no operator/client workbook contents."""
+    workbook = f'<workbook xmlns="{ROOT}" xmlns:r="{REL}"><sheets><sheet name="Survey" sheetId="1" r:id="rId1"/></sheets></workbook>'
+    rels = f'<Relationships xmlns="{PKG}"><Relationship Id="rId1" Target="worksheets/sheet1.xml" Type="{REL}/worksheet"/></Relationships>'
+    styles = f'<styleSheet xmlns="{ROOT}"><cellXfs count="3"><xf/><xf applyProtection="1"><protection locked="0"/></xf><xf applyProtection="1"><protection locked="1"/></xf></cellXfs></styleSheet>'
+    source_style = 2 if formula_locked else 1
+    entry_style = 2 if input_locked else 1
+    sheet_protection = '<sheetProtection sheet="1" selectLockedCells="0" selectUnlockedCells="0"/>' if protection else ''
+    error_style = 'stop' if stop else 'warning'
+    validation = f'<dataValidations count="1"><dataValidation type="list" errorStyle="{error_style}" showErrorMessage="1" sqref="J2:J80"><formula1>"Desktop,Laptop"</formula1></dataValidation></dataValidations>'
+    sheet = (
+        f'<worksheet xmlns="{ROOT}"><sheetData><row r="2">'
+        f'<c r="A2" s="{source_style}"><f>IF(J2="","","HRL-"&J2)</f></c>'
+        f'<c r="J2" s="{entry_style}" t="s"><v>0</v></c>'
+        '</row></sheetData>' + sheet_protection + validation + '</worksheet>'
+    )
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("xl/workbook.xml", workbook)
+        z.writestr("xl/_rels/workbook.xml.rels", rels)
+        z.writestr("xl/styles.xml", styles)
+        z.writestr("xl/worksheets/sheet1.xml", sheet)
+
+
+def test_formula_only_guard_accepts_locked_formula_unlocked_entry(tmp_path):
+    baseline, same = tmp_path / "baseline.xlsx", tmp_path / "same.xlsx"
+    _formula_field_fixture(baseline)
+    _formula_field_fixture(same)
+    assert compare_features(baseline, same)["pass"] is True
+
+
+def test_formula_only_guard_rejects_missing_protection(tmp_path):
+    baseline, changed = tmp_path / "baseline.xlsx", tmp_path / "changed.xlsx"
+    _formula_field_fixture(baseline)
+    _formula_field_fixture(changed, protection=False)
+    codes = {i["code"] for i in compare_features(baseline, changed)["issues"]}
+    assert "sheet_protection_changed" in codes
+
+
+def test_formula_only_guard_rejects_unlocked_formula(tmp_path):
+    baseline, changed = tmp_path / "baseline.xlsx", tmp_path / "changed.xlsx"
+    _formula_field_fixture(baseline)
+    _formula_field_fixture(changed, formula_locked=False)
+    codes = {i["code"] for i in compare_features(baseline, changed)["issues"]}
+    assert "formula_cells_changed" in codes
+
+
+def test_formula_only_guard_rejects_locked_input(tmp_path):
+    baseline, changed = tmp_path / "baseline.xlsx", tmp_path / "changed.xlsx"
+    _formula_field_fixture(baseline)
+    _formula_field_fixture(changed, input_locked=True)
+    codes = {i["code"] for i in compare_features(baseline, changed)["issues"]}
+    assert "locked_nonformula_cells_changed" in codes
+
+
+def test_formula_only_guard_rejects_stop_downgrade_to_warning(tmp_path):
+    baseline, changed = tmp_path / "baseline.xlsx", tmp_path / "changed.xlsx"
+    _formula_field_fixture(baseline)
+    _formula_field_fixture(changed, stop=False)
+    codes = {i["code"] for i in compare_features(baseline, changed)["issues"]}
+    assert "validations_changed" in codes
