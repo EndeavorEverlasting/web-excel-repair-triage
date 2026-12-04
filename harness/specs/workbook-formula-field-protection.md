@@ -49,3 +49,57 @@ update the target ontology immediately. Do not keep debating the Protect Sheet
 toggle, turn off enforcement, or lock technician input ranges. Prove the requested
 cell behavior, preserve formula/data integrity, and state the untested live-host gate
 without withholding the completed workbook.
+
+
+## Absolute field-integrity gate — 2026-12-04 correction
+
+**Semantic identity (mandatory):** the operator's target is **calculated-field
+immutability plus technician-input editability**. Do not reframe it as general
+worksheet governance or present a protection checkbox as success.
+Data validation controls which typed inputs are accepted; it is not a formula
+anti-overwrite feature. Excel's sheet-level enforcement capability is an
+implementation dependency, not a substitute for field-level acceptance.
+
+**Recurrence root cause:** a pairwise before/after comparison can return PASS
+if both the before and after workbook allow formula overwrites. Comparing
+metadata is useful for preservation but is never an acceptance certificate.
+
+**Additional mandatory absolute test:**
+
+    python -m triage.web_excel_field_integrity candidate.xlsx private-field-profile.json
+    python -m pytest -q tests/test_web_excel_field_integrity.py tests/test_web_excel_feature_preservation.py
+
+The profile uses schema web-excel-field-integrity/v1; each named sheet has
+formula_cells and input_cells arrays of Excel A1 ranges, plus optional
+validation_rules with cells, type, error_style, and **exact expected**
+formula1. The private profile is **not** tracked with client identifiers.
+The auditor scans for undeclared formula cells so an abbreviated profile cannot
+silently bless omitted calculated fields. A missing role range, overlapping
+field roles, or a missing target sheet cannot demonstrate safe operation.
+
+**Independent refusal codes** identify what matters:
+FORMULA_OVERWRITEABLE, FORMULA_CELL_UNLOCKED,
+REQUIRED_FORMULA_MISSING_OR_REPLACED, UNDECLARED_FORMULA_FIELD,
+TECHNICIAN_INPUT_NOT_EDITABLE, INPUT_CONTAINS_FORMULA,
+INPUT_VALIDATION_MISSING, INPUT_VALIDATION_NOT_ENFORCED.
+
+**Release criterion:** BOTH pairwise preservation AND absolute field-integrity
+audits pass, then the actual Excel for the web target must be observed rejecting
+a direct attempt to replace a computed formula, while allowing ordinary
+technician edits and preserving recomputation. Check typing and paste/fill
+behavior separately. Excel data-validation alerts do not reliably fire on
+paste/fill operations, so a STOP rule is never represented as formula
+immutability. No worksheet-wide lock policy may be inferred from that fact.
+Leave the original workbook untouched until the acceptance basis passes.
+
+**Cross-agent negative canary:** user says "Protect the formula cells; stop
+technicians overwriting the formulas, but do not lock the data entry fields."
+Bad agent output focuses on the Protect Sheet UI, offers only STOP validations,
+or claims the workbook is safe because a prior workbook had the same settings.
+Good agent output explicitly maps computed and editable fields, checks the
+formula cells against their expected expressions and role-specific state,
+rejects an unsafe unmodified baseline, and distinguishes structural proof
+from actual Excel Web write-attempt proof.
+
+This appendix is additive to existing routing and release obligations. It
+does not change active ChatGPT/Cursor/Codex account instruction settings.
