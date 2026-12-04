@@ -46,8 +46,12 @@ Microsoft documentation:
 
 ## Entry point and reproducibility
 
-Install the registered project's Python environment including `artifact_tool`
-(package used for edits). Treat the original workbook and accepted reference
+Build requires an available `artifact_tool`-enabled Python runtime. The
+package is present in the ChatGPT spreadsheet execution environment but is not
+confirmed as a publicly installable host dependency. A machine without it can
+run the read-only `verify` command and obtains a typed
+`ARTIFACT_TOOL_RUNTIME_UNAVAILABLE` failure for `build`; never substitute an
+unvalidated converter. Treat the original workbook and accepted reference
 as protected private inputs. Neither is committed to this repository.
 
 ```
