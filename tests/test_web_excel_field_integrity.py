@@ -106,3 +106,27 @@ def test_formula_expectation_map_cannot_be_omitted(tmp_path):
     bad = {**PROFILE, "sheets": [{**PROFILE["sheets"][0], "expected_formulas": {}}]}
     with pytest.raises(FieldProfileError, match="FORMULA_EXPECTATIONS_INCOMPLETE"):
         audit_field_integrity(workbook(tmp_path), bad)
+
+
+def test_agent_rendition_cannot_erase_previously_entered_data(tmp_path):
+    before = workbook(tmp_path)
+    from openpyxl import load_workbook
+    initial = load_workbook(before)
+    initial["Survey"]["J3"] = "Desktop"
+    initial.save(before)
+    after = tmp_path / "after.xlsx"
+    regenerated = load_workbook(before)
+    regenerated["Survey"]["J3"] = None
+    regenerated.save(after)
+    result = audit_field_integrity(after, PROFILE, baseline_path=before)
+    assert "EXISTING_TECHNICIAN_DATA_CHANGED" in {i["code"] for i in result["issues"]}
+
+
+def test_new_data_in_previously_blank_input_is_allowed(tmp_path):
+    before = workbook(tmp_path)
+    from openpyxl import load_workbook
+    after = tmp_path / "after.xlsx"
+    regenerated = load_workbook(before)
+    regenerated["Survey"]["J3"] = "Desktop"
+    regenerated.save(after)
+    assert audit_field_integrity(after, PROFILE, baseline_path=before)["state"] == "PASS"
