@@ -72,6 +72,12 @@ def audit_field_integrity(workbook_path: str | Path, profile: dict) -> dict:
                 raise FieldProfileError("DUPLICATE_OR_EMPTY_SHEET")
             seen.add(name)
             formula = _expand(spec.get("formula_cells"))
+            expected_formulas = spec.get("expected_formulas")
+            if (not isinstance(expected_formulas, dict)
+                    or set(expected_formulas) != formula
+                    or any(not isinstance(value, str) or not value.startswith("=")
+                           for value in expected_formulas.values())):
+                raise FieldProfileError("FORMULA_EXPECTATIONS_INCOMPLETE")
             inputs = _expand(spec.get("input_cells"))
             if formula & inputs:
                 raise FieldProfileError("CONFLICTING_FIELD_ROLES")
@@ -95,6 +101,8 @@ def audit_field_integrity(workbook_path: str | Path, profile: dict) -> dict:
                 cell = ws[address]
                 if cell.data_type != "f":
                     _issue(issues, "REQUIRED_FORMULA_MISSING_OR_REPLACED", name, address)
+                elif cell.value != expected_formulas[address]:
+                    _issue(issues, "FORMULA_EXPRESSION_CHANGED", name, address)
                 if cell.protection.locked is not True:
                     _issue(issues, "FORMULA_CELL_UNLOCKED", name, address)
                 if not active:
