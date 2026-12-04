@@ -150,10 +150,11 @@ def _snapshot(path: Path) -> dict:
         strings = _strings(z)
         for name, part in _sheet_paths(z):
             root = ET.fromstring(z.read(part))
-            cells, formulas, populated_row1, header_row8 = {}, {}, set(), set()
+            cells, formulas, populated_row1, header_row8, row8_all = {}, {}, set(), set(), set()
             empty_shared = []
             for c in root.findall(f'{NS}sheetData/{NS}row/{NS}c'):
                 address = c.get('r', '')
+                if re.fullmatch('[A-Z]+8',address): row8_all.add(address)
                 fm = c.find(NS+'f')
                 v = c.find(NS+'v')
                 inline = c.find(NS+'is')
@@ -194,7 +195,7 @@ def _snapshot(path: Path) -> dict:
             cfs = [(n.get('sqref'),len(n.findall(NS+'cfRule'))) for n in root.findall(NS+'conditionalFormatting')]
             result[name] = {
                 'cells':cells, 'formulas':formulas, 'row1':populated_row1,
-                'row8':header_row8, 'empty_shared':empty_shared, 'validations':dvs,
+                'row8':header_row8, 'row8_all':row8_all, 'empty_shared':empty_shared, 'validations':dvs,
                 'merges':merges, 'conditional':cfs,
                 'protection':root.find(NS+'sheetProtection') is not None,
                 'panes':tuple((n.get('state'),_normalize_split(n.get('xSplit')),_normalize_split(n.get('ySplit'))) for n in root.findall(f'{NS}sheetViews/{NS}sheetView/{NS}pane')),
@@ -253,8 +254,10 @@ def _header_ranges(name: str, snap: dict) -> list[str]:
     is_table = len(row1)>=4
     guarded=['A1:'+_column(max(_colnum(RE_ADR.fullmatch(a).group(1)) for a in row1))+'1'] if is_table else (['A1'] if 'A1' in row1 else [])
     if not is_table and len(snap['row8'])>=7 and 'A8' in snap['row8']:
-        # Day-of outreach's operational header starts at row 8.
-        guarded.append('A8:'+_column(max(_colnum(RE_ADR.fullmatch(a).group(1)) for a in snap['row8']))+'8')
+        # Preserve deliberately blank reserved header cells inside the styled
+        # operational header run; accepted reference includes one such column.
+        points=snap.get('row8_all', snap['row8'])
+        guarded.append('A8:'+_column(max(_colnum(RE_ADR.fullmatch(a).group(1)) for a in points))+'8')
     return guarded
 
 
@@ -322,6 +325,9 @@ def verify(source: Path, output: Path, *, expected: Path | None = None) -> dict:
             x=out[name]
             for prop in ('formulas','merges','conditional','panes'):
                 if x[prop]!=reference[prop]:problems.append(f'{name}:golden_{prop}_mismatch')
+            accepted_guards=sorted((v['sqref'],v['type'],v['style'],v['formula'],v['alert']) for v in reference['validations'])
+            actual_guards=sorted((v['sqref'],v['type'],v['style'],v['formula'],v['alert']) for v in x['validations'])
+            if accepted_guards!=actual_guards:problems.append(f'{name}:golden_validation_signature_mismatch')
             # Avoid depending on volatile serialization of metadata: compare
             # the actual values and presence of Stop formula/header coverage.
             for address in set(reference['cells'])|set(x['cells']):
@@ -329,6 +335,13 @@ def verify(source: Path, output: Path, *, expected: Path | None = None) -> dict:
                 b=x['cells'].get(address,('empty',''))
                 if a!=b and not(a[1]==b[1]==''):
                     problems.append(f'{name}:golden_value_mismatch:{address}')
+    if expected:
+        def support_parts(path):
+            with ZipFile(path) as z:
+                return {n:hashlib.sha256(z.read(n)).hexdigest() for n in z.namelist()
+                        if n=='xl/styles.xml' or n.startswith(('xl/theme/','xl/comments','xl/drawings/','xl/media/','xl/tables/'))}
+        if support_parts(expected)!=support_parts(output):
+            problems.append('golden_styles_comments_media_or_tables_mismatch')
     return {'schema':SCHEMA, 'pass':not problems, 'problems':problems[:30],
             'failure_count':len(problems),'sheets':details,'formula_count':sum(t['formulas'] for t in details.values()),
             'golden_comparison':expected is not None,
