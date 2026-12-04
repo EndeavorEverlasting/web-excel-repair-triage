@@ -47,7 +47,8 @@ def _issue(issues: list[dict], code: str, sheet: str, cell: str | None = None) -
     issues.append(issue)
 
 
-def audit_field_integrity(workbook_path: str | Path, profile: dict) -> dict:
+def audit_field_integrity(workbook_path: str | Path, profile: dict, *,
+                          baseline_path: str | Path | None = None) -> dict:
     """Fail unless formula-field immutability AND input editability are demonstrated.
 
     The worksheet-level switch is merely a backend capability needed by Excel;
@@ -63,6 +64,7 @@ def audit_field_integrity(workbook_path: str | Path, profile: dict) -> dict:
     issues: list[dict] = []
     seen: set[str] = set()
     wb = load_workbook(workbook_path, read_only=False, data_only=False)
+    baseline = load_workbook(baseline_path, read_only=False, data_only=False) if baseline_path else None
     try:
         for spec in sheets:
             if not isinstance(spec, dict) or not isinstance(spec.get("name"), str):
@@ -88,6 +90,9 @@ def audit_field_integrity(workbook_path: str | Path, profile: dict) -> dict:
                 _issue(issues, "SHEET_MISSING", name)
                 continue
             ws = wb[name]
+            previous = baseline[name] if baseline is not None and name in baseline else None
+            if baseline is not None and previous is None:
+                _issue(issues, "BASELINE_SHEET_MISSING", name)
             active = ws.protection.sheet is True
             # An abbreviated profile is not a green result: discover formulas
             # outside its declared computed-field set as coverage defects.
@@ -115,6 +120,10 @@ def audit_field_integrity(workbook_path: str | Path, profile: dict) -> dict:
                     _issue(issues, "INPUT_CONTAINS_FORMULA", name, address)
                 if cell.protection.locked is not False and active:
                     _issue(issues, "TECHNICIAN_INPUT_NOT_EDITABLE", name, address)
+                if previous is not None:
+                    earlier = previous[address].value
+                    if earlier is not None and earlier != "" and cell.value != earlier:
+                        _issue(issues, "EXISTING_TECHNICIAN_DATA_CHANGED", name, address)
             for rule in rules:
                 if not isinstance(rule, dict) or rule.get("type") not in ("list", "custom", "date", "whole", "decimal", "textLength") or rule.get("error_style") not in ("stop", "warning"):
                     raise FieldProfileError("INVALID_VALIDATION_RULE")
@@ -146,16 +155,19 @@ def audit_field_integrity(workbook_path: str | Path, profile: dict) -> dict:
         }
     finally:
         wb.close()
+        if baseline is not None:
+            baseline.close()
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Absolute role-based field integrity audit")
     parser.add_argument("workbook")
     parser.add_argument("profile", help="Private JSON profile defining formula and technician input cells")
+    parser.add_argument("--baseline", help="Prior workbook: preserve existing technician-entered values")
     args = parser.parse_args(argv)
     try:
         profile = json.loads(Path(args.profile).read_text(encoding="utf-8"))
-        result = audit_field_integrity(args.workbook, profile)
+        result = audit_field_integrity(args.workbook, profile, baseline_path=args.baseline)
     except (OSError, ValueError, KeyError) as exc:
         print(json.dumps({"state": "BLOCKED", "reason": str(exc)}))
         return 2
