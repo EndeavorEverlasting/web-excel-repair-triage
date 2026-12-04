@@ -135,3 +135,24 @@ workbook content:
 A malformed or incomplete role specification never becomes a passing audit.
 This is static structural evidence; only a real Excel Web attempt to edit
 calculated cells and legitimate inputs can establish its live behavior.
+
+
+### Technician data preservation across renditions
+
+The absolute audit also accepts an optional --baseline original.xlsx argument.
+For each declared technician input cell that already holds a nonblank value in
+the original, any changed or erased value in the rendition fails with
+EXISTING_TECHNICIAN_DATA_CHANGED. Previously blank input cells may acquire new
+values. This is a release safety check for agent-driven rebuilds, **not** a
+claim that technicians should lose editing rights over legitimate inputs.
+
+When updating an existing survey, treat the original entered data as an
+independent invariant: preserving formulas without preserving technician
+observations is not a PASS. Avoid silently migrating rows or identifiers.
+Changes to established observations require their own authorized reconciliation
+and provenance, rather than bypassing this rule by removing the baseline.
+Run the following before creating the next operator-facing rendition:
+
+    python -m triage.web_excel_field_integrity candidate.xlsx private-field-profile.json --baseline original.xlsx
+
+No live SharePoint workbook was replaced during this governance hardening.
