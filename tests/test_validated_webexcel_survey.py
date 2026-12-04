@@ -72,7 +72,7 @@ def test_absent_validation_is_rejected_even_when_everything_else_matches(tmp_pat
 
 
 def test_header_range_identified_by_actual_schema_not_sheet_name():
-    fields={'row1':{'A1','B1','C1','D1'}, 'row8':set()}
+    fields={'row1':{'A1','B1','C1','D1'}, 'row8':set(), 'row8_all':set()}
     assert _header_ranges('Anonymous',fields)==['A1:D1']
 
 
@@ -189,3 +189,12 @@ def test_public_synthetic_rejects_wrong_formula_expression(tmp_path):
     result=verify(source,target)
     assert not result['pass']
     assert 'Survey:formula_changed' in result['problems']
+
+
+def test_reserved_blank_operational_header_has_stop_guard(tmp_path):
+    _,accepted=_private()
+    x=_snapshot(accepted)
+    sheet=x['03 Day-of Outreach']
+    assert 'I8' in sheet['row8_all']
+    assert 'A8:I8' in _header_ranges('03 Day-of Outreach', sheet)
+    assert _guard_present(sheet['validations'],['I8'])
