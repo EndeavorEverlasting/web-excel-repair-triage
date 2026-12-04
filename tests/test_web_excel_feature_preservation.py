@@ -87,7 +87,7 @@ def _formula_field_fixture(path, *, protection=True, formula_locked=True,
     validation = f'<dataValidations count="1"><dataValidation type="list" errorStyle="{error_style}" showErrorMessage="1" sqref="J2:J80"><formula1>"Desktop,Laptop"</formula1></dataValidation></dataValidations>'
     sheet = (
         f'<worksheet xmlns="{ROOT}"><sheetData><row r="2">'
-        f'<c r="A2" s="{source_style}"><f>IF(J2="","","HRL-"&J2)</f></c>'
+        f'<c r="A2" s="{source_style}"><f>IF(J2="","","HRL-"&amp;J2)</f></c>'
         f'<c r="J2" s="{entry_style}" t="s"><v>0</v></c>'
         '</row></sheetData>' + sheet_protection + validation + '</worksheet>'
     )
