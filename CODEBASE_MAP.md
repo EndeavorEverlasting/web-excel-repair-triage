@@ -35,6 +35,7 @@ Machine control-plane entry points are `harness/manifest.v1.json`, `harness/work
 |---|---|
 | orient/rout task | `harness/CONTEXT.md` |
 | workbook repair/analysis | selected `triage/` engine + artifact contract |
+| operator-accepted validation-only survey regeneration | `triage/validated_webexcel_survey.py` + `harness/specs/validated-webexcel-survey.v1.md`; private accepted XLSX is golden and never committed |
 | human alias/download handoff | `harness/artifact-handoff/CODEBASE_MAP.md` + `scripts/validate_artifact_handoff_harness.py` |
 | Prompt Kit build | `scripts/build_prompt_kit_registry.py` |
 | Prompt Kit generator selection | `generator_selection_gui.py` / registered launcher |

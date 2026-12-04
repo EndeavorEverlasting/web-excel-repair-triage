@@ -23,7 +23,7 @@ Then choose one domain. Do not eagerly read every root contract, every skill, th
 | Prompt Kit use/acquisition | `PROMPT_KIT_ACCESS.md` | technician-prompt-kit-acquisition skill |
 | Ad campaign prompts/workflow | `harness/ad-campaign/CODEBASE_MAP.md` | campaign contract, CLI, or prompt |
 | Prompt authoring/repair/language | `harness/specs/prompt-operations.md` | registry, prompt skill, builder, validator |
-| Workbook/Web Excel behavior | `CODEBASE_MAP.md` → artifact-engine | selected workflow/contract/engine/test |
+| Workbook/Web Excel behavior | `CODEBASE_MAP.md` → artifact-engine | For operator-accepted validation-only survey generation load `harness/specs/validated-webexcel-survey.v1.md`, then run `triage.validated_webexcel_survey` and its tests. Never impose worksheet protection on the accepted profile; preserve formulas, headers, data and technician validations. Other workbook modes use their owning selected contracts. |
 | Billing/NTH/operator evidence | `harness/specs/billing-artifact-safety.md` | selected NTH contract/skill/validator |
 | Technician delivery/live cert | `harness/specs/operator-delivery.md` | selected launcher/workflow/validator |
 | PR integration | `harness/contracts/pr-merge-gate.v1.json` | `WORKFLOW.md#e-pr-floor-cleanup-and-integration` |
