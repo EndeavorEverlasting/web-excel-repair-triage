@@ -103,3 +103,35 @@ from actual Excel Web write-attempt proof.
 
 This appendix is additive to existing routing and release obligations. It
 does not change active ChatGPT/Cursor/Codex account instruction settings.
+
+
+### Formula-expression integrity (supersedes mere presence checking)
+
+Each named-sheet profile MUST additionally supply expected_formulas as an exact
+A1-address-to-Excel-formula mapping covering every declared formula cell. The
+audit refuses missing or extraneous entries (FORMULA_EXPECTATIONS_INCOMPLETE)
+and refuses a wrong formula even when it remains a syntactically valid formula
+(FORMULA_EXPRESSION_CHANGED). A preserved formula count is not sufficient.
+
+Minimal synthetic profile shape, provided as documentation rather than client
+workbook content:
+
+    {
+      "schema_version": "web-excel-field-integrity/v1",
+      "sheets": [{
+        "name": "Survey",
+        "formula_cells": ["A3"],
+        "expected_formulas": {"A3": "=IF(J3=\"\",\"\",J3)"},
+        "input_cells": ["J3"],
+        "validation_rules": [{
+          "cells": ["J3"],
+          "type": "list",
+          "error_style": "stop",
+          "formula1": "\"Desktop,Laptop\""
+        }]
+      }]
+    }
+
+A malformed or incomplete role specification never becomes a passing audit.
+This is static structural evidence; only a real Excel Web attempt to edit
+calculated cells and legitimate inputs can establish its live behavior.
