@@ -14,6 +14,8 @@ PROFILE = {
     "sheets": [{
         "name": "Survey",
         "formula_cells": ["A3:A4", "Q3:Q4"],
+        "expected_formulas": {f"{col}{row}": f'=IF(J{row}="","",J{row})'
+                              for row in (3, 4) for col in ("A", "Q")},
         "input_cells": ["J3:J4", "K3:K4"],
         "validation_rules": [{"cells": ["J3:J4"], "type": "list", "error_style": "stop", "formula1": '"Desktop,Laptop"'}],
     }],
@@ -22,7 +24,7 @@ PROFILE = {
 
 def workbook(tmp_path, *, protected=True, unlocked_formula=False, locked_input=False,
              formula_replaced=False, data_validation="stop", wrong_validation_formula=False,
-             extra_formula=False):
+             extra_formula=False, wrong_formula=False):
     path = tmp_path / "sample.xlsx"
     wb = Workbook()
     ws = wb.active
@@ -31,7 +33,9 @@ def workbook(tmp_path, *, protected=True, unlocked_formula=False, locked_input=F
     for row in [3, 4]:
         for col in ("A", "Q"):
             cell = ws[f"{col}{row}"]
-            cell.value = "replaced" if formula_replaced and row == 3 and col == "A" else f'=IF(J{row}="","",J{row})'
+            cell.value = "replaced" if formula_replaced and row == 3 and col == "A" else (
+                "=SUM(7,8)" if wrong_formula and row == 3 and col == "A"
+                else f'=IF(J{row}="","",J{row})')
             cell.protection = Protection(locked=not unlocked_formula)
         for col in ("J", "K"):
             ws[f"{col}{row}"].protection = Protection(locked=locked_input)
@@ -92,3 +96,13 @@ def test_validation_formula_semantics_cannot_drift(tmp_path):
 
 def test_profile_cannot_omit_unprotected_formula_field(tmp_path):
     assert "UNDECLARED_FORMULA_FIELD" in codes(workbook(tmp_path, extra_formula=True))
+
+
+def test_wrong_formula_still_a_formula_cannot_pass(tmp_path):
+    assert "FORMULA_EXPRESSION_CHANGED" in codes(workbook(tmp_path, wrong_formula=True))
+
+
+def test_formula_expectation_map_cannot_be_omitted(tmp_path):
+    bad = {**PROFILE, "sheets": [{**PROFILE["sheets"][0], "expected_formulas": {}}]}
+    with pytest.raises(FieldProfileError, match="FORMULA_EXPECTATIONS_INCOMPLETE"):
+        audit_field_integrity(workbook(tmp_path), bad)
