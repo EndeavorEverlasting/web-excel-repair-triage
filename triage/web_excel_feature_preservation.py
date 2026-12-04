@@ -90,6 +90,39 @@ def _conditional_formats(root: ET.Element) -> list[tuple]:
     return sorted(blocks)
 
 
+def _formula_field_protection(z: zipfile.ZipFile, root: ET.Element) -> dict:
+    """Capture cell-targeted formula safety without exposing workbook values.
+
+    A locked cell has no effect until sheetProtection is enabled. Excel data
+    validation is an input-quality aid, NOT a write-protection mechanism.
+    """
+    flags = []
+    if "xl/styles.xml" in z.namelist():
+        styles = ET.fromstring(z.read("xl/styles.xml"))
+        for xf in styles.findall(f"{{{S}}}cellXfs/{{{S}}}xf"):
+            protected = xf.find(f"{{{S}}}protection")
+            flags.append(protected is None or protected.attrib.get("locked", "1") != "0")
+
+    protected_sheet = root.find(f"{{{S}}}sheetProtection")
+    sheet_options = tuple(sorted(protected_sheet.attrib.items())) if protected_sheet is not None else ()
+    formula_cells = []
+    locked_nonformula = []
+    for cell in root.findall(f"{{{S}}}sheetData/{{{S}}}row/{{{S}}}c"):
+        address = cell.attrib.get("r", "")
+        index = int(cell.attrib.get("s", "0"))
+        locked = flags[index] if index < len(flags) else True
+        formula = cell.find(f"{{{S}}}f")
+        if formula is not None:
+            formula_cells.append((address, formula.text or "", locked))
+        elif locked:
+            locked_nonformula.append(address)
+    return {
+        "sheet_protection": sheet_options,
+        "formula_cells": sorted(formula_cells),
+        "locked_nonformula_cells": sorted(locked_nonformula),
+    }
+
+
 def snapshot(path: str | Path) -> dict:
     """Capture only structural signatures, never workbook cell values."""
     with zipfile.ZipFile(path) as z:
@@ -107,8 +140,16 @@ def snapshot(path: str | Path) -> dict:
             validations = []
             for e in root.findall(f"{{{S}}}dataValidations/{{{S}}}dataValidation"):
                 formulas = tuple(e.findtext(f"{{{S}}}{tag}") or "" for tag in ("formula1", "formula2"))
-                validations.append((e.attrib.get("sqref", ""), e.attrib.get("type", ""), formulas))
+                validations.append((
+                    e.attrib.get("sqref", ""), e.attrib.get("type", ""), formulas,
+                    e.attrib.get("errorStyle", ""), e.attrib.get("showErrorMessage", ""),
+                    e.attrib.get("allowBlank", ""), e.attrib.get("promptTitle", ""),
+                    e.attrib.get("prompt", ""), e.attrib.get("errorTitle", ""),
+                    e.attrib.get("error", ""),
+                ))
+            protection = _formula_field_protection(z, root)
             sheets[name] = {
+                **protection,
                 "filters": filters,
                 "panes": panes,
                 "validations": sorted(validations),
@@ -129,7 +170,11 @@ def compare_features(before: str | Path, after: str | Path) -> dict:
         other = candidate["sheets"].get(name)
         if other is None:
             continue
-        for feature in ("filters", "panes", "validations", "images", "tables", "conditional_formats"):
+        for feature in (
+            "filters", "panes", "validations", "images", "tables",
+            "conditional_formats", "sheet_protection", "formula_cells",
+            "locked_nonformula_cells",
+        ):
             if features[feature] != other[feature]:
                 issues.append({"code": f"{feature}_changed", "sheet": name,
                                "baseline_count": len(features[feature]),
