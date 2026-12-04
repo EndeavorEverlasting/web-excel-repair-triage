@@ -15,10 +15,10 @@ older sheet-protection doctrine, or a generated receipt as a new golden source.
 |---|---|---|
 | Protection | **No active sheet protection on any worksheet**, including datasets | Inspect every sheet's OOXML `sheetProtection`, fail on presence |
 | Calculated cells | Preserve every formula expression, shared-formula anchor/reference, and formula coordinate; custom `FALSE` + **Stop** direct-entry validation with explanatory prompts on each formula address | Source/candidate formula-map equality and per-cell guarded coverage |
-| Schema | Preserve all existing headers; custom `FALSE` + **Stop** direct-entry validation on header cells, including the second operational header row where present | Header-range coverage and row-1 value equality |
+| Schema | Preserve all existing headers; custom `FALSE` + **Stop** direct-entry validation on header cells, including the second operational header row **and intentionally blank reserved header cells** where present | Header-range coverage and row-1 value equality |
 | Technician entry | Ordinary data cells remain editable; existing list/custom/date validation preserved; real-world identifier discrepancies use **Warning** rather than falsifying observations | Existing validation signatures survive; no blanket restriction |
 | Data | Preserve every existing non-policy cell, especially textual identifiers, leading zeros, real scanned values, historical records, and genuine blanks | Typed cell snapshot diff; fail closed on any non-policy delta |
-| Interface | Keep sheet order, frozen panes, merged ranges, existing conditional formatting, navigation labels, examples, overview and readiness presentation | Structural snapshots and golden comparison |
+| Interface | Keep sheet order, frozen panes, merged ranges, existing conditional formatting, navigation labels, examples, overview and readiness presentation | Structural snapshots and golden comparison, exact golden validation signatures, stylesheet/comment/media hashes |
 | Transport | OOXML package must remain readable in Excel for the web; no namespace pollution, broken relationships, damaged shared strings or false literal numeric indices | ZIP/XML parser, explicit workbook content-type override, exported-roundtrip comparison |
 | Operations | Rule legend is self-describing. No silent misleading claims that data validation is a security/immutability guarantee. | Stable `SEM-*` policy-row key updates; negative canaries |
 
@@ -101,22 +101,25 @@ pass.
    Stop rule ranges, unchanged formulas, data, existing input validations.
 3. **Adversarial removed guard:** Delete an existing formula/header `FALSE`
    rule from a copy; verifier must fail.
-4. **Adversarial formula damage:** Replace/remove a formula or its shared
+4. **Adversarial reserved header:** The accepted outreach header spans A8:I8,
+   including deliberately blank I8. Derive bounds from actual header cells,
+   not only populated text. Verify the ninth cell receives Stop.
+5. **Adversarial formula damage:** Replace/remove a formula or its shared
    reference; verifier must fail rather than trusting the formula count.
-5. **Adversarial data damage:** Substitute an empty string or scanned
+6. **Adversarial data damage:** Substitute an empty string or scanned
    identifier with a raw shared-string index; verifier must fail.
-6. **Input preservation:** Existing drop-down lists and Warning exceptions
+7. **Input preservation:** Existing drop-down lists and Warning exceptions
    cannot disappear or silently become Stop.
-7. **Schema and styling:** Detect header changes, missing merges, missing
+8. **Schema and styling:** Detect header changes, missing merges, missing
    conditional formatting, frozen-pane drift, or unexpected tab names/order.
-8. **Overwrite:** Source may not be the output target; failed results never
+9. **Overwrite:** Source may not be the output target; failed results never
    replace the known-good artifact.
-9. **Live Excel for the web (separate proof):** Enter a normal technician
+10. **Live Excel for the web (separate proof):** Enter a normal technician
    value, observe dependent formulas/recalculation; attempt a direct edit of
    formula/header cell and observe Stop; save/reopen and confirm service-tag
    leading zeros/identifier exactness; perform explicit paste/fill probe and
    record the known limitation rather than declaring unconditional immutability.
-10. **Operator-facing semantics:** A future agent must distinguish *validating
+11. **Operator-facing semantics:** A future agent must distinguish *validating
     data*, *discouraging formula replacement on direct input*, and *protecting
     cells via worksheet protection* as separate mechanisms. Only the first two
     belong to this accepted profile.
