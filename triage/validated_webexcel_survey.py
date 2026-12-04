@@ -18,8 +18,6 @@ import tempfile
 from xml.etree import ElementTree as ET
 from zipfile import ZipFile
 
-from artifact_tool import Blob, SpreadsheetFile
-
 NS = '{http://schemas.openxmlformats.org/spreadsheetml/2006/main}'
 RE_ADR = re.compile(r'^([A-Z]+)(\d+)$')
 SCHEMA = 'webexcel-validation-only/v1'
@@ -340,6 +338,10 @@ def verify(source: Path, output: Path, *, expected: Path | None = None) -> dict:
 def build(source: Path, output: Path, *, accepted: Path | None = None) -> dict:
     if source.resolve()==output.resolve():raise WorkbookAcceptanceError('refuse to overwrite input')
     source_info=_snapshot(source)
+    try:
+        from artifact_tool import Blob, SpreadsheetFile
+    except ImportError as exc:
+        raise WorkbookAcceptanceError('ARTIFACT_TOOL_RUNTIME_UNAVAILABLE: build requires the vetted artifact_tool runtime; verify remains portable') from exc
     wb=SpreadsheetFile.import_xlsx(Blob.load(str(source)))
     applied=[]
     def apply(name: str, area: str, kind: str) -> None:
