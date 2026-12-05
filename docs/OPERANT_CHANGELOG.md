@@ -2,7 +2,7 @@
 
 Human-facing Operant releases. Git commit/artifact identity remains the forensic freshness proof.
 
-## 0.11.0 - 2026-12-04
+## 0.11.0 - 2026-12-05
 
 ### Features / breaking pre-1.0 changes
 
